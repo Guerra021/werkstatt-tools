@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schrank-Konfigurator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#b5652a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schrank">
 <style>
   :root {
     --bg: #f6f1ea;
@@ -33,7 +40,7 @@
   button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 14px; }
   button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
   main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px; align-items: start; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
   details { border-bottom: 1px solid var(--line); padding: 6px 0; }
   details:last-child { border-bottom: 0; }
@@ -46,7 +53,7 @@
   input[type=text], select { text-align: left; }
   .results { display: flex; flex-direction: column; gap: 16px; }
   .top { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 16px; }
-  @media (max-width: 700px) { .top { grid-template-columns: 1fr; } }
+  @media (max-width: 700px) { .top { grid-template-columns: minmax(0, 1fr); } }
   .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-content: start; }
   .tile { background: var(--accent-soft); border-radius: 10px; padding: 12px; }
   .tile .k { color: var(--muted); font-size: 12px; }
@@ -80,6 +87,7 @@
 <header>
   <h1>🪚 Schrank-Konfigurator</h1>
   <span class="spacer"></span>
+  <button class="ghost" id="installBtn" hidden title="Als App auf diesem Gerät installieren">App installieren</button>
   <button class="ghost" id="resetBtn" title="Alle Werte auf Beispielwerte zurücksetzen">Zurücksetzen</button>
   <button class="ghost" id="csvBtn" title="Zuschnittliste als CSV für Excel">Zuschnitt → Excel</button>
   <button id="printBtn">Drucken / PDF</button>
@@ -403,6 +411,26 @@
     renderInputs();
     update();
   };
+
+  // ---------- Installierbare App (PWA) ----------
+  // Der Service Worker läuft nur über http(s), nicht beim Öffnen per Doppelklick (file://).
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  let installPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    installPrompt = e;
+    $('installBtn').hidden = false;
+  });
+  $('installBtn').onclick = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    $('installBtn').hidden = true;
+  };
+  window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
 
   renderInputs();
   update();

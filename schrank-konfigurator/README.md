@@ -6,6 +6,22 @@ Ein Rechner im Browser für einen einfachen Korpusschrank mit aufliegenden Türe
 
 `index.html` im Browser öffnen (Doppelklick genügt). Es braucht keine Installation und keine Internetverbindung.
 
+## Als App aufs Handy
+
+Der Konfigurator ist eine installierbare Web-App (PWA). Dafür muss er über eine Web-Adresse erreichbar sein, z. B. über GitHub Pages:
+
+1. Im Repo auf GitHub **Settings → Pages** öffnen.
+2. Unter *Build and deployment* als Quelle **Deploy from a branch** wählen, Branch `main`, Ordner `/ (root)`, speichern.
+3. Nach ein bis zwei Minuten ist die App erreichbar unter `https://<benutzername>.github.io/werkstatt-tools/schrank-konfigurator/`. Diesen Link kannst du an andere weitergeben.
+
+Installieren:
+
+- **Android (Chrome)**: Link öffnen und auf **App installieren** oben in der Leiste tippen. Alternativ im Menü ⋮ → *App installieren*.
+- **iPhone / iPad (Safari)**: Link öffnen, dann auf **Teilen** tippen und **Zum Home-Bildschirm** wählen.
+- **PC (Chrome / Edge)**: Installieren-Symbol in der Adresszeile oder **App installieren** oben in der Leiste.
+
+Nach dem ersten Öffnen läuft die App auch **offline**. Updates kommen automatisch an, sobald das Gerät wieder online ist und die App neu geöffnet wird. Die eingegebenen Werte bleiben auf jedem Gerät einzeln gespeichert.
+
 ## Was berechnet wird
 
 - **Vorderansicht**: maßstäbliche Skizze mit Bemaßung. Die Türen lassen sich ein- und ausblenden.

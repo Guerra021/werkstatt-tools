@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `schrank-konfigurator/index.html` ist ein Rechner für einen Korpusschrank mit aufliegenden Türen. Er erstellt Zuschnittliste, Material und Zeitermittlung, zeichnet eine Vorderansicht als SVG und bietet CSV-Export und Druckansicht. Die ganze App steckt in **einer** Datei: HTML, `<style>` und `<script>` stehen direkt darin. Nutzerdoku: `schrank-konfigurator/README.md`.
 
+Daneben liegen nur die Dateien für die installierbare Web-App (PWA): `manifest.webmanifest`, `sw.js` (Service Worker für den Offline-Betrieb) und `icons/` (die PNGs werden aus `icons/icon.svg` gerendert). Wird eine Datei hinzugefügt oder geändert, die die App braucht, muss sie in der Liste `DATEIEN` in `sw.js` stehen, und `VERSION` wird hochgezählt. Der Service Worker wird nur über http(s) registriert. Beim Öffnen per Doppelklick (`file://`) läuft die App wie bisher ohne ihn.
+
 Kein Build, keine Abhängigkeiten, keine Tests und keine Linter. Zum Starten die `index.html` direkt im Browser öffnen. Die App muss offline laufen, deshalb keine CDN-Bibliotheken oder externen Ressourcen einbinden.
 
 ## Konventionen
