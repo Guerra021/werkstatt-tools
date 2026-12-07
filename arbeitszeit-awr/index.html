@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arbeitszeit AWR</title>
-<meta name="claude:search" content="Stundenzettel zum Einsprechen: Man sagt zum Beispiel, von wann bis wann man gearbeitet hat und was gemacht wurde, und die Seite trägt Datum, Uhrzeiten, Stunden und Tätigkeit selbst ein. Dazu Wochen- und Monatsaufgaben zum Abhaken, eine Wochenübersicht als Balken und Monatsberichte mit Summen zum Kopieren oder als CSV. Wirkt wie eine Stempelkarte in Graphit und Signalorange.">
+<meta name="claude:search" content="Stundenzettel zum Einsprechen: Man sagt, von wann bis wann man gearbeitet hat und was gemacht wurde, und die Seite trägt Datum, Uhrzeiten, Stunden und Tätigkeit selbst ein. Dazu wöchentliche, zweiwöchentliche und monatliche Aufgaben zum Abhaken, eine geteilte To-do-Liste, in die Kollegen Kleinarbeiten eintragen, und Monatsberichte zum Kopieren oder als CSV. Wirkt wie eine Stempelkarte in Graphit und Signalorange.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -59,7 +59,20 @@ button.small{min-height:36px;padding:0 10px;font-size:14px}
 .bar .d{color:#b8bec5}.bar .h{color:#fff;font-weight:600;white-space:nowrap}
 .month{display:flex;justify-content:space-between;gap:12px;color:#d5d9de;font-size:15px;border-top:1px solid #444b53;padding-top:10px}
 .month b{color:#fff;font-family:Archivo,sans-serif;font-size:20px;white-space:nowrap}
-.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.tasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.todo{background:var(--soft);border-bottom:1px solid var(--line)}
+.todo .ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.todo .ph span{color:var(--mut);font-size:14px}
+.todo .sub2{margin:0 0 14px;color:var(--mut);max-width:65ch}
+.todo .addt{margin:0 0 10px}
+.todo .chk li{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 10px;margin-top:8px}
+.meta{display:block;font-size:13px;color:var(--mut)}
+.todo details{margin-top:14px}
+.todo summary{cursor:pointer;color:var(--mut);min-height:44px;display:flex;align-items:center}
+body.gast .top,body.gast #zeit{display:none}
+body.gast #todo-h{font-size:clamp(32px,5vw,46px);line-height:1.05}
+body.gast .todo{background:var(--bg);min-height:100%}
+#mic.off{background:#59606a}
 .panel{border:1px solid var(--line);border-radius:14px;padding:18px}
 .panel .ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .panel .ph span{color:var(--mut);font-size:14px}
@@ -88,6 +101,7 @@ td .acts{display:flex;gap:6px;justify-content:flex-end}
 #toast.show{display:flex}
 #toast button{background:transparent;color:var(--bg);border-color:currentColor;min-height:36px}
 .note{font-size:13px;color:var(--mut)}
+@media(max-width:1000px){.tasks{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:860px){.grid,.tasks{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:14px}th,td{padding:8px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}.stack td.h{font-size:18px}}
 </style>
@@ -100,8 +114,8 @@ td .acts{display:flex;gap:6px;justify-content:flex-end}
   <div class="grid">
    <div class="rec">
     <div class="recrow">
-     <button id="mic" type="button" aria-label="Aufnahme starten" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-     <div id="status">Spracheingabe wird geladen … Du kannst auch einfach tippen.</div>
+     <button id="mic" type="button" aria-label="Aufnahme starten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+     <div id="status">Spracheingabe wird geladen …</div>
     </div>
     <textarea id="txt" placeholder="Was hast du heute gearbeitet? Von wann bis wann, und was wurde gemacht?"></textarea>
     <div class="btns"><button id="go" class="pri" type="button">Übernehmen</button><button id="clr" class="ghost" type="button">Leeren</button></div>
@@ -124,13 +138,25 @@ td .acts{display:flex;gap:6px;justify-content:flex-end}
  </div>
 </section>
 
-<section class="band">
+<section class="band todo" id="todo">
+ <div class="wrap">
+  <div class="ph"><h2 id="todo-h">To-Do für Moritz</h2><span id="todo-n"></span></div>
+  <p class="sub2" id="todo-sub">Kleinarbeiten, die Kolleginnen und Kollegen hier eintragen. Abhaken kann nur Moritz.</p>
+  <form id="todo-f" class="addt"><input id="todo-t" placeholder="Was soll Moritz erledigen? z. B. Altpapier im Lager bündeln" aria-label="Neue Aufgabe für Moritz"><input id="todo-name" placeholder="Dein Name (optional)" aria-label="Dein Name" style="flex:0 1 190px"><button class="pri" type="submit">Eintragen</button></form>
+  <p class="hint" id="todo-hint" style="color:var(--mut)"></p>
+  <ul class="chk" id="todo-l"></ul>
+  <details id="todo-done" hidden><summary></summary><ul class="chk" id="todo-dl"></ul></details>
+ </div>
+</section>
+
+<section class="band" id="zeit">
  <div class="wrap">
   <div class="tasks">
    <div class="panel"><div class="ph"><h2>Wochenaufgaben</h2><span id="t-wk"></span></div><ul class="chk" id="l-woche"></ul></div>
+   <div class="panel"><div class="ph"><h2>Alle 2 Wochen</h2><span id="t-2w"></span></div><ul class="chk" id="l-zweiwoche"></ul></div>
    <div class="panel"><div class="ph"><h2>Monatsaufgaben</h2><span id="t-mo"></span></div><ul class="chk" id="l-monat"></ul></div>
   </div>
-  <form class="addt" id="addt"><input id="t-neu" placeholder="Neue Aufgabe, z. B. Staubsauger draußen entleeren" aria-label="Neue Aufgabe"><select id="t-rh" aria-label="Rhythmus"><option value="woche">jede Woche</option><option value="monat">jeden Monat</option></select><button class="pri" type="submit">Hinzufügen</button></form>
+  <form class="addt" id="addt"><input id="t-neu" placeholder="Neue Aufgabe, z. B. Staubsauger draußen entleeren" aria-label="Neue Aufgabe"><select id="t-rh" aria-label="Rhythmus"><option value="woche">jede Woche</option><option value="zweiwoche">alle 2 Wochen</option><option value="monat">jeden Monat</option></select><button class="pri" type="submit">Hinzufügen</button></form>
 
   <div id="months"></div>
   <p class="note" id="store-note"></p>
@@ -150,18 +176,23 @@ const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','Sept
 const kw=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate());const wd=(t.getDay()+6)%7;t.setDate(t.getDate()-wd+3);const y=t.getFullYear();const f=new Date(y,0,4);return[y,1+Math.round(((t-f)/864e5-3+((f.getDay()+6)%7))/7)]};
 const wkKey=d=>{const[y,w]=kw(d);return`${y}-W${pad(w)}`};
 const moKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+// 2-Wochen-Zeitraum: gezählt ab Montag, 05.01.2026 (KW 2)
+const REF=new Date(2026,0,5);
+const zwNr=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate());t.setDate(t.getDate()-((t.getDay()+6)%7));return Math.floor(Math.round((t-REF)/864e5)/14)};
+const zwKey=d=>'2W-'+zwNr(d);
+const zwLab=d=>{const a=new Date(REF);a.setDate(a.getDate()+zwNr(d)*14);const b=new Date(a);b.setDate(a.getDate()+7);return`KW ${kw(a)[1]}–${kw(b)[1]}`};
 const toMin=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
 const dauer=e=>{const a=toMin(e.von),b=toMin(e.bis);if(a==null||b==null)return 0;let x=b-a;if(x<0)x+=1440;return Math.max(0,x-(+e.pause||0))};
 const std=min=>(min/60).toLocaleString('de-DE',{maximumFractionDigits:2})+' Std.';
 const hm=min=>`${Math.floor(min/60)}:${pad(min%60)}`;
 const uid=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-let S={eintraege:[],aufgaben:[],erledigt:{}};
-let db=null,editId=null;
+let S={eintraege:[],aufgaben:[],erledigt:{},todos:[]};
+let db=null,editId=null,owner=true,user=null,names={};
 
 /* ---------- Speicher: db, sonst localStorage ---------- */
 const LS='awr.v1';
-const lsLoad=()=>{try{const v=JSON.parse(localStorage.getItem(LS));if(v)S={eintraege:v.eintraege||[],aufgaben:v.aufgaben||[],erledigt:v.erledigt||{}}}catch(e){}};
+const lsLoad=()=>{try{const v=JSON.parse(localStorage.getItem(LS));if(v)S={eintraege:v.eintraege||[],aufgaben:v.aufgaben||[],erledigt:v.erledigt||{},todos:v.todos||[]}}catch(e){}};
 const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
 const put=async(col,id,obj)=>{
  if(db){await db.collection(col).doc(id).set(obj);return}
@@ -245,10 +276,11 @@ function render(){
  $('mo-l').textContent=`${MON[heute.getMonth()]} ${heute.getFullYear()}`;$('mo-sum').textContent=std(msum);
  // Aufgaben
  const wk=wkKey(heute);
- for(const[rh,key,el,lab]of[['woche',wk,'l-woche','t-wk'],['monat',mk,'l-monat','t-mo']]){
+ const RH={woche:'Wochen',zweiwoche:'2-Wochen-',monat:'Monats'};
+ for(const[rh,key,el,lab,txt]of[['woche',wk,'l-woche','t-wk',`KW ${kw(heute)[1]}`],['zweiwoche',zwKey(heute),'l-zweiwoche','t-2w',zwLab(heute)],['monat',mk,'l-monat','t-mo',MON[heute.getMonth()]]]){
   const A=S.aufgaben.filter(a=>a.rhythmus===rh).sort((a,b)=>(a.reihenfolge||0)-(b.reihenfolge||0));const done=S.erledigt[key]?.ids||[];
-  $(lab).textContent=(rh==='woche'?`KW ${kw(heute)[1]}`:MON[heute.getMonth()])+(A.length?` · ${A.filter(a=>done.includes(a.id)).length} von ${A.length} erledigt`:'');
-  $(el).innerHTML=A.length?A.map(a=>`<li class="${done.includes(a.id)?'done':''}"><label><input type="checkbox" data-k="${esc(key)}" data-a="${esc(a.id)}"${done.includes(a.id)?' checked':''}><span>${esc(a.titel)}</span></label><button class="x" data-del="${esc(a.id)}" aria-label="Aufgabe löschen">✕</button></li>`).join(''):`<li><p class="empty">Noch keine ${rh==='woche'?'Wochen':'Monats'}aufgaben.</p></li>`;
+  $(lab).textContent=txt+(A.length?` · ${A.filter(a=>done.includes(a.id)).length} von ${A.length} erledigt`:'');
+  $(el).innerHTML=A.length?A.map(a=>`<li class="${done.includes(a.id)?'done':''}"><label><input type="checkbox" data-k="${esc(key)}" data-a="${esc(a.id)}"${done.includes(a.id)?' checked':''}><span>${esc(a.titel)}</span></label><button class="x" data-del="${esc(a.id)}" aria-label="Aufgabe löschen">✕</button></li>`).join(''):`<li><p class="empty">Noch keine ${RH[rh]}aufgaben.</p></li>`;
  }
  // Monate
  const gruppen={};for(const e of E){(gruppen[e.datum.slice(0,7)]??=[]).push(e)}
@@ -259,7 +291,32 @@ function render(){
   <div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th class="t">Von</th><th class="t">Bis</th><th class="r">Pause</th><th class="r">Stunden</th><th>Tätigkeit</th><th></th></tr></thead><tbody>${L.map(e=>{const d=pd(e.datum);return`<tr><td data-l="Datum" class="t">${TAGE[d.getDay()].slice(0,2)}, ${d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</td><td data-l="Von" class="t">${esc(e.von)}</td><td data-l="Bis" class="t">${esc(e.bis)}</td><td data-l="Pause" class="r t">${+e.pause?esc(e.pause)+' Min.':'–'}</td><td data-l="Stunden" class="r h">${hm(dauer(e))}</td><td data-l="Tätigkeit">${esc(e.taetigkeit)||'–'}</td><td><div class="acts"><button class="small" data-edit="${esc(e.id)}">Bearbeiten</button><button class="small" data-rm="${esc(e.id)}" aria-label="Eintrag löschen">Löschen</button></div></td></tr>`}).join('')}</tbody></table></div>${erl.length?`<p class="mtasks">Monatsaufgaben erledigt: ${erl.map(esc).join(', ')}</p>`:''}`}).join('')
   :'<div class="mh"><h2>Einträge</h2></div><p class="empty">Noch keine Arbeitszeiten. Sprich oder tippe deinen ersten Einsatz oben ein.</p>';
  if(dl)document.querySelectorAll('.dl').forEach(b=>b.hidden=false);
+ renderTodos();
 }
+
+/* ---------- To-Do für Moritz ---------- */
+const kurz=ts=>{const d=new Date(ts);return`${TAGE[d.getDay()].slice(0,2)}, ${d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}`};
+function wer(t){return names[t.von]||t.name||'Jemand'}
+function todoLi(t){return`<li class="${t.erledigt?'done':''}"><label><input type="checkbox" data-todo="${esc(t.id)}"${t.erledigt?' checked':''}${owner?'':' disabled'}><span>${esc(t.text)}<span class="meta">von ${esc(wer(t))} · ${kurz(t.erstellt)}${t.erledigt&&t.erledigtAm?' · erledigt '+kurz(t.erledigtAm):''}</span></span></label>${owner?`<button class="x" data-tdel="${esc(t.id)}" aria-label="To-Do löschen">✕</button>`:''}</li>`}
+function renderTodos(){
+ const T=S.todos.filter(t=>t&&t.text);
+ const offen=T.filter(t=>!t.erledigt).sort((a,b)=>(a.erstellt||0)-(b.erstellt||0));
+ const fertig=T.filter(t=>t.erledigt).sort((a,b)=>(b.erledigtAm||0)-(a.erledigtAm||0)).slice(0,30);
+ $('todo-n').textContent=offen.length?`${offen.length} offen`:'';
+ $('todo-l').innerHTML=offen.length?offen.map(todoLi).join(''):'<li style="border:0;background:none"><p class="empty">Gerade nichts offen.</p></li>';
+ $('todo-done').hidden=!fertig.length;$('todo-done').querySelector('summary').textContent=`Erledigt (${fertig.length})`;
+ $('todo-dl').innerHTML=fertig.map(todoLi).join('');
+ const ids=[...new Set(T.map(t=>t.von).filter(id=>id&&!(id in names)))];
+ if(user&&ids.length){ids.forEach(id=>names[id]='');user.profiles(ids).then(ps=>{let neu=false;for(const id of ids){const n=ps?.[id]?.name||'';if(n){names[id]=n;neu=true}}if(neu)renderTodos()}).catch(()=>{})}
+}
+try{$('todo-name').value=localStorage.getItem('awr.name')||''}catch(e){}
+$('todo-f').onsubmit=async ev=>{
+ ev.preventDefault();const text=$('todo-t').value.trim();if(!text)return;
+ const name=$('todo-name').value.trim();try{localStorage.setItem('awr.name',name)}catch(e){}
+ let von=null;try{von=await user?.id?.()??null}catch(e){}
+ try{await put('todos','t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),{text,name,von,erstellt:Date.now(),erledigt:false});$('todo-t').value='';$('todo-hint').textContent='Eingetragen – danke!'}
+ catch(err){$('todo-hint').textContent='Konnte nicht speichern: Du brauchst Schreibrechte. Bitte Moritz, dich als Bearbeiter einzuladen.'}
+};
 
 function bericht(k){
  const L=S.eintraege.filter(e=>e.datum?.startsWith(k)).sort((a,b)=>(a.datum+a.von).localeCompare(b.datum+b.von));
@@ -281,11 +338,12 @@ $('clr').onclick=()=>{$('txt').value='';resetForm()};
 $('save').onclick=()=>speichern(false);
 $('cancel').onclick=()=>resetForm();
 $('addt').onsubmit=async ev=>{ev.preventDefault();const t=$('t-neu').value.trim();if(!t)return;await put('aufgaben','a'+Date.now().toString(36),{titel:t,rhythmus:$('t-rh').value,reihenfolge:Date.now()});$('t-neu').value=''};
-document.addEventListener('change',async ev=>{const c=ev.target;if(!c.dataset?.a)return;const k=c.dataset.k;const ids=new Set(S.erledigt[k]?.ids||[]);c.checked?ids.add(c.dataset.a):ids.delete(c.dataset.a);await put('erledigt',k,{ids:[...ids]})});
+document.addEventListener('change',async ev=>{const c=ev.target;if(c.dataset?.todo){const t=S.todos.find(x=>x.id===c.dataset.todo);if(!t||!owner)return;const{id,...o}=t;try{await put('todos',id,{...o,erledigt:c.checked,erledigtAm:c.checked?Date.now():null})}catch(e){c.checked=!c.checked}return}if(!c.dataset?.a)return;const k=c.dataset.k;const ids=new Set(S.erledigt[k]?.ids||[]);c.checked?ids.add(c.dataset.a):ids.delete(c.dataset.a);await put('erledigt',k,{ids:[...ids]})});
 let dl=null;
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('button');if(!b)return;
  if(b.dataset.del){const a=S.aufgaben.find(x=>x.id===b.dataset.del);if(a&&b.dataset.sure){await del('aufgaben',a.id)}else{b.dataset.sure=1;b.textContent='Löschen?';setTimeout(()=>{b.textContent='✕';delete b.dataset.sure},3000)}}
+ if(b.dataset.tdel){if(b.dataset.sure){await del('todos',b.dataset.tdel)}else{b.dataset.sure=1;b.textContent='Löschen?';setTimeout(()=>{b.textContent='✕';delete b.dataset.sure},3000)}}
  if(b.dataset.rm){if(b.dataset.sure){const alt=S.eintraege.find(x=>x.id===b.dataset.rm);await del('eintraege',b.dataset.rm);if(alt){letzter={id:alt.id,alt};toast('Eintrag gelöscht')}}else{b.dataset.sure=1;b.textContent='Wirklich?';setTimeout(()=>{b.textContent='Löschen';delete b.dataset.sure},3000)}}
  if(b.dataset.edit){const e=S.eintraege.find(x=>x.id===b.dataset.edit);if(!e)return;editId=e.id;$('f-datum').value=e.datum;$('f-von').value=e.von;$('f-bis').value=e.bis;$('f-pause').value=e.pause||0;$('f-tat').value=e.taetigkeit||'';$('cancel').hidden=false;$('save').textContent='Änderung speichern';$('hint').textContent='Eintrag wird bearbeitet.';window.scrollTo({top:0,behavior:'smooth'});$('f-tat').focus({preventScroll:true})}
  if(b.dataset.copy){try{await navigator.clipboard.writeText(bericht(b.dataset.copy));toast('Monatsbericht kopiert')}catch(e){toast('Kopieren nicht erlaubt')}}
@@ -293,21 +351,49 @@ document.addEventListener('click',async ev=>{
 });
 
 /* ---------- Diktat ---------- */
-let dict=null,hoert=false,basis='';
-function setStatus(){if(!dict){$('status').innerHTML='Text eintippen und <b>Übernehmen</b> drücken. (Auf dem Handy geht auch das Mikrofon der Tastatur.)';return}$('status').innerHTML=hoert?'<b>Ich höre zu …</b> Zum Beenden nochmal tippen.':'<b>Antippen und lossprechen.</b> Danach wird automatisch eingetragen.'}
+let dict=null,zustand='idle',basis='',sprache='de-DE',fehler='';
+const GRUND={not_granted:'Mikrofon ist für diese Seite gesperrt. Erlauben kannst du es im Menü „Berechtigungen“ der Seite oder in den Browser-Einstellungen.',dismissed:'Die Mikrofon-Frage wurde geschlossen – einfach nochmal tippen.',unavailable:'Spracheingabe ist hier gerade nicht verfügbar.',rate_limited:'Mikrofon ist gerade belegt – in ein paar Sekunden nochmal versuchen.',upstream_error:'Mikrofon oder Spracherkennung hat nicht geantwortet – bitte nochmal tippen.',no_gesture:'Bitte direkt auf den Knopf tippen.'};
+function setStatus(){
+ const st=$('status');
+ if(!dict){$('mic').classList.add('off');st.innerHTML='<b>Spracheingabe geht hier nicht.</b> Sie läuft in Chrome oder Edge am Computer und in der Claude-Desktop-App. Auf dem Handy: ins Textfeld tippen und das Mikrofon der Tastatur nutzen.';return}
+ $('mic').classList.remove('off');
+ if(zustand==='starting'){st.innerHTML='<b>Mikrofon wird geöffnet …</b>';return}
+ if(zustand==='listening'){st.innerHTML='<b>Ich höre zu …</b> Zum Beenden nochmal tippen.';return}
+ if(zustand==='finishing'){st.innerHTML='<b>Letzte Wörter kommen an …</b>';return}
+ st.innerHTML=fehler?'<b>'+esc(fehler)+'</b>':'<b>Antippen und lossprechen.</b> Danach wird automatisch eingetragen.';
+}
+function startDiktat(){
+ basis=$('txt').value.trim();fehler='';
+ dict.start(sprache?{language:sprache}:undefined).catch(e=>{
+  const c=e?.code||'upstream_error';
+  if(c==='unavailable'&&sprache){sprache='';fehler='Deutsch wurde nicht angenommen – bitte nochmal tippen, dann in deiner Standardsprache.'}
+  else if(c!=='stopped')fehler=GRUND[c]||GRUND.upstream_error;
+  setStatus();
+ });
+}
 $('mic').onclick=()=>{
- if(!dict)return;
- if(hoert){dict.stop().catch(()=>{});return}
- basis=$('txt').value.trim();
- dict.start().catch(e=>{if(e&&e.code==='not_granted'){dict=null;$('mic').hidden=true}setStatus()});
+ if(!dict){$('txt').focus();setStatus();return}
+ if(zustand==='listening'||zustand==='starting'){dict.stop().catch(()=>{});return}
+ if(zustand==='finishing')return;
+ startDiktat();
 };
 (async()=>{
- try{dict=await window.claude?.use?.('dictation')}catch(e){dict=null}
+ try{dict=await window.claude?.use?.('dictation')??null}catch(e){dict=null}
  if(dict){
-  $('mic').hidden=false;
-  dict.onPartial(({text})=>{$('txt').value=(basis?basis+' ':'')+text});
-  dict.onFinal(({text})=>{basis=(basis?basis+' ':'')+text;$('txt').value=basis});
-  dict.onState(({state})=>{const war=hoert;hoert=state==='listening';$('mic').classList.toggle('on',hoert);$('mic').setAttribute('aria-label',hoert?'Aufnahme beenden':'Aufnahme starten');setStatus();if(war&&!hoert){const t=$('txt').value.trim();if(t)auswerten(t)}});
+  dict.onPartial(({text})=>{if(zustand==='listening'||zustand==='finishing')$('txt').value=(basis+(text?' '+text.trim():'')).trim()});
+  dict.onFinal(({text})=>{basis=(basis+' '+text.trim()).trim();$('txt').value=basis});
+  dict.onState(({state,reason})=>{
+   const vorher=zustand;zustand=state;
+   $('mic').classList.toggle('on',state==='listening');
+   $('mic').setAttribute('aria-label',state==='idle'?'Aufnahme starten':'Aufnahme beenden');
+   if(state==='idle'&&vorher!=='idle'){
+    if(reason&&GRUND[reason]&&reason!=='dismissed')fehler=GRUND[reason];
+    if(reason==='unavailable'&&sprache){sprache='';fehler='Deutsch wurde nicht angenommen – bitte nochmal tippen.'}
+    const t=$('txt').value.trim();
+    if(t&&(reason==='stopped'||reason==='viewer_stopped'||reason==='time_limit'||reason==='hidden'))auswerten(t);
+   }
+   setStatus();
+  });
  }
  setStatus();
 })();
@@ -318,6 +404,12 @@ $('mic').onclick=()=>{
 lsLoad();resetForm();render();
 $('store-note').textContent='Gespeichert in diesem Browser.';
 (async()=>{
+ try{user=await window.claude?.use?.('user')??null}catch(e){user=null}
+ if(user){let o=null;try{o=await user.isOwner()}catch(e){}owner=o!==false;document.body.classList.toggle('gast',!owner);
+  if(!owner){$('todo-sub').textContent='Trag hier Kleinarbeiten für Moritz ein. Er sieht sie sofort und hakt sie ab, wenn sie erledigt sind.';document.title='To-Do für Moritz'}
+  render()}
+})();
+(async()=>{
  let d=null;try{d=await window.claude?.use?.('db')}catch(e){}
  if(!d)return;db=d;
  const timer=setTimeout(()=>{$('store-note').textContent='Gespeicherte Daten noch nicht erreichbar – angezeigt wird der Stand dieses Browsers.'},10000);
@@ -326,6 +418,7 @@ $('store-note').textContent='Gespeichert in diesem Browser.';
  sub('eintraege',L=>{S.eintraege=L});
  sub('aufgaben',L=>{S.aufgaben=L});
  sub('erledigt',L=>{S.erledigt=Object.fromEntries(L.map(x=>[x.id,x]))});
+ sub('todos',L=>{S.todos=L});
 })();
 }
 </script>
