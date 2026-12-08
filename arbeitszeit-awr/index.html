@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hausmeister AVIA</title>
-<meta name="claude:search" content="Stundenzettel zum Einsprechen: Man sagt, von wann bis wann man gearbeitet hat und was gemacht wurde, und die Seite trägt Datum, Uhrzeiten, Stunden und Tätigkeit selbst ein. Dazu wöchentliche, zweiwöchentliche und monatliche Aufgaben zum Abhaken, eine geteilte To-do-Liste, in die Kollegen Kleinarbeiten eintragen, und Monatsberichte zum Kopieren oder als CSV. Wirkt wie eine Stempelkarte in Graphit und Signalorange.">
+<meta name="claude:search" content="Stundenzettel zum Einsprechen: Man sagt, von wann bis wann man gearbeitet hat und was gemacht wurde, und die Seite trägt Datum, Uhrzeiten, Stunden und Tätigkeit selbst ein. Dazu wöchentliche, zweiwöchentliche und monatliche Aufgaben zum Abhaken, eine To-do-Liste, in die Kollegen über ein angebundenes Formular Kleinarbeiten schicken, und Monatsberichte zum Kopieren oder als CSV. Wirkt wie eine Stempelkarte in Graphit und Signalorange.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -73,6 +73,17 @@ body.gast .top,body.gast #zeit{display:none}
 body.gast #todo-h{font-size:clamp(32px,5vw,46px);line-height:1.05}
 body.gast .todo{background:var(--bg);min-height:100%}
 #mic.off{background:#59606a}
+.gf{margin:0 0 14px;display:grid;gap:8px}
+.gf p{margin:0;font-size:15px}
+.gf .lnk{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.gf .lnk code{flex:1 1 200px;font-size:14px;overflow-wrap:anywhere}
+.gf form{display:grid;gap:8px;margin-top:8px}
+.gf form label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.gf form input{font:16px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.gf summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.warn{color:var(--or2);font-weight:600}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-left:6px;color:var(--mut)}
+body.gast .gf{display:none}
 .panel{border:1px solid var(--line);border-radius:14px;padding:18px}
 .panel .ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .panel .ph span{color:var(--mut);font-size:14px}
@@ -140,7 +151,19 @@ td .acts{display:flex;gap:6px;justify-content:flex-end}
 <section class="band todo" id="todo">
  <div class="wrap">
   <div class="ph"><h2 id="todo-h">To-Do für Moritz</h2><span id="todo-n"></span></div>
-  <p class="sub2" id="todo-sub">Kleinarbeiten, die Kolleginnen und Kollegen hier eintragen. Abhaken kann nur Moritz.</p>
+  <p class="sub2" id="todo-sub">Kleinarbeiten, die Kollegen über das Google-Formular schicken, landen hier automatisch. Eigene Notizen kannst du unten selbst eintragen.</p>
+  <div class="gf" id="gf">
+   <p id="gf-status"></p>
+   <div class="lnk" id="gf-link" hidden><span>Link für Mitarbeiter:</span><code id="gf-url"></code><button class="small" type="button" id="gf-copy">Kopieren</button></div>
+   <div class="btns" id="gf-btns" hidden><button class="small" type="button" id="gf-refresh">Jetzt aktualisieren</button><button class="small" type="button" id="gf-allow" hidden>Zugriff auf Google-Tabelle erlauben</button></div>
+   <details id="gf-set"><summary>Google-Formular verbinden</summary>
+    <form id="gf-f">
+     <label>Link zur Antwort-Tabelle (Google Sheets)<input id="gf-sheet" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off"></label>
+     <label>Link zum Formular für Mitarbeiter (optional)<input id="gf-form" placeholder="https://forms.gle/…" autocomplete="off"></label>
+     <div class="btns"><button class="pri" type="submit">Verbinden</button></div>
+    </form>
+   </details>
+  </div>
   <form id="todo-f" class="addt"><input id="todo-t" placeholder="Was soll Moritz erledigen? z. B. Altpapier im Lager bündeln" aria-label="Neue Aufgabe für Moritz"><input id="todo-name" placeholder="Dein Name (optional)" aria-label="Dein Name" style="flex:0 1 190px"><button class="pri" type="submit">Eintragen</button></form>
   <p class="hint" id="todo-hint" style="color:var(--mut)"></p>
   <ul class="chk" id="todo-l"></ul>
@@ -186,12 +209,12 @@ const std=min=>(min/60).toLocaleString('de-DE',{maximumFractionDigits:2})+' Std.
 const hm=min=>`${Math.floor(min/60)}:${pad(min%60)}`;
 const uid=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-let S={eintraege:[],aufgaben:[],erledigt:{},todos:[]};
+let S={eintraege:[],aufgaben:[],erledigt:{},todos:[],formular:[]};let GF={sheetId:'',formUrl:''},gRows=[],mcp=null,gUnwatch=null;
 let db=null,editId=null,owner=true,user=null,names={};
 
 /* ---------- Speicher: db, sonst localStorage ---------- */
 const LS='awr.v1';
-const lsLoad=()=>{try{const v=JSON.parse(localStorage.getItem(LS));if(v)S={eintraege:v.eintraege||[],aufgaben:v.aufgaben||[],erledigt:v.erledigt||{},todos:v.todos||[]}}catch(e){}};
+const lsLoad=()=>{try{const v=JSON.parse(localStorage.getItem(LS));if(v)S={eintraege:v.eintraege||[],aufgaben:v.aufgaben||[],erledigt:v.erledigt||{},todos:v.todos||[],formular:v.formular||[]}}catch(e){}};
 const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
 const put=async(col,id,obj)=>{
  if(db){await db.collection(col).doc(id).set(obj);return}
@@ -296,9 +319,9 @@ function render(){
 /* ---------- To-Do für Moritz ---------- */
 const kurz=ts=>{const d=new Date(ts);return`${TAGE[d.getDay()].slice(0,2)}, ${d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}`};
 function wer(t){return names[t.von]||t.name||'Jemand'}
-function todoLi(t){return`<li class="${t.erledigt?'done':''}"><label><input type="checkbox" data-todo="${esc(t.id)}"${t.erledigt?' checked':''}${owner?'':' disabled'}><span>${esc(t.text)}<span class="meta">von ${esc(wer(t))} · ${kurz(t.erstellt)}${t.erledigt&&t.erledigtAm?' · erledigt '+kurz(t.erledigtAm):''}</span></span></label>${owner?`<button class="x" data-tdel="${esc(t.id)}" aria-label="To-Do löschen">✕</button>`:''}</li>`}
+function todoLi(t){return`<li class="${t.erledigt?'done':''}"><label><input type="checkbox" data-todo="${esc(t.id)}"${t.erledigt?' checked':''}${owner?'':' disabled'}><span>${esc(t.text)}${t.quelle?'<span class="tag">Formular</span>':''}<span class="meta">von ${esc(wer(t))}${t.erstellt?' · '+kurz(t.erstellt):''}${t.erledigt&&t.erledigtAm?' · erledigt '+kurz(t.erledigtAm):''}</span></span></label>${owner?`<button class="x" data-tdel="${esc(t.id)}" aria-label="To-Do löschen">✕</button>`:''}</li>`}
 function renderTodos(){
- const T=S.todos.filter(t=>t&&t.text);
+ const T=[...S.todos.filter(t=>t&&t.text),...(owner?gTodos():[])];
  const offen=T.filter(t=>!t.erledigt).sort((a,b)=>(a.erstellt||0)-(b.erstellt||0));
  const fertig=T.filter(t=>t.erledigt).sort((a,b)=>(b.erledigtAm||0)-(a.erledigtAm||0)).slice(0,30);
  $('todo-n').textContent=offen.length?`${offen.length} offen`:'';
@@ -308,6 +331,50 @@ function renderTodos(){
  const ids=[...new Set(T.map(t=>t.von).filter(id=>id&&!(id in names)))];
  if(user&&ids.length){ids.forEach(id=>names[id]='');user.profiles(ids).then(ps=>{let neu=false;for(const id of ids){const n=ps?.[id]?.name||'';if(n){names[id]=n;neu=true}}if(neu)renderTodos()}).catch(()=>{})}
 }
+/* ---------- Google-Formular (Antworten aus Google Sheets) ---------- */
+const hash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
+const gZeit=v=>{if(v==null||v==='')return 0;const m=String(v).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})[ ,]*(\d{1,2})?:?(\d{2})?:?(\d{2})?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)).getTime();const n=Number(v);if(Number.isFinite(n)&&n>20000&&n<90000)return Math.round((n-25569)*864e5+new Date().getTimezoneOffset()*6e4);const d=Date.parse(v);return Number.isFinite(d)?d:0};
+function gTodos(){
+ if(!gRows.length)return[];
+ const kopf=gRows[0].map(x=>String(x||'').toLowerCase());
+ let ct=kopf.findIndex(k=>/zu tun|aufgabe|was |erledig|bitte/.test(k)),cn=kopf.findIndex(k=>/name|von wem|wer/.test(k));
+ if(ct<0)ct=1;if(cn<0)cn=ct===1?2:-1;
+ const st=Object.fromEntries(S.formular.map(x=>[x.id,x]));
+ return gRows.slice(1).filter(r=>String(r[ct]||'').trim()).map(r=>{const text=String(r[ct]).trim();const id='g'+hash(String(r[0]||'')+'|'+text);const z=st[id]||{};return{id,text,name:cn>=0?String(r[cn]||'').trim():'',erstellt:gZeit(r[0]),erledigt:!!z.erledigt,erledigtAm:z.erledigtAm||null,quelle:'sheet',geloescht:!!z.geloescht}}).filter(t=>!t.geloescht);
+}
+const sheetId=u=>{const m=String(u).match(/\/d\/([a-zA-Z0-9_-]{20,})/);return m?m[1]:(/^[a-zA-Z0-9_-]{20,}$/.test(String(u).trim())?String(u).trim():'')};
+function gStatus(t,warn){$('gf-status').innerHTML=warn?'<span class="warn">'+esc(t)+'</span>':esc(t)}
+const GFEHLER={server_not_connected:'Google Sheets ist in Claude nicht verbunden. Verbinden unter claude.ai → Einstellungen → Konnektoren, dann Seite neu öffnen.',needs_reauth:'Die Google-Verbindung ist abgelaufen. Unter claude.ai → Einstellungen → Konnektoren Google Sheets neu verbinden.',selection_required:'Es gibt mehrere Google-Sheets-Verbindungen – bitte in der Abfrage von Claude eine auswählen.',not_in_manifest:'Der Zugriff auf Google Sheets wurde für diese Seite abgelehnt. Erlauben kannst du ihn im Menü „Berechtigungen“ der Seite.',blocked_by_policy:'Google Sheets ist für diese Seite nicht verfügbar.',approval_required:'Die Seite braucht deine Erlaubnis, die Google-Tabelle zu lesen.',held_export:'Verbindungen zu Google sind auf dieser Seite gerade nicht möglich.'};
+function gFehler(e){
+ const c=e?.code||'upstream_error';
+ $('gf-allow').hidden=c!=='approval_required';
+ if(['needs_reauth','server_not_connected','blocked_by_policy','approval_required','not_in_manifest'].includes(c)){gRows=[];renderTodos()}
+ if(c==='tool_error')gStatus('Die Tabelle konnte nicht gelesen werden – stimmt der Link? '+(e.message||'').slice(0,160),true);
+ else gStatus(GFEHLER[c]||(c==='held_export'&&e.message)||'Google-Tabelle gerade nicht erreichbar. Gleich nochmal „Jetzt aktualisieren“ tippen.',true);
+}
+const werte=p=>{if(!p)return[];if(Array.isArray(p.values))return p.values;if(Array.isArray(p.valueRanges))return p.valueRanges[0]?.values||[];if(typeof p==='string'){try{return werte(JSON.parse(p))}catch(e){}}return[]};
+function gDaten(res){gRows=werte(res?.payload);$('gf-allow').hidden=true;const n=Math.max(0,gRows.length-1);const zeit=res?.cache?.storedAt?new Date(res.cache.storedAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});gStatus(`Mit Google-Formular verbunden · ${n} ${n===1?'Antwort':'Antworten'} · Stand ${zeit} Uhr`);renderTodos()}
+function gStart(){
+ $('gf-link').hidden=!GF.formUrl;$('gf-url').textContent=GF.formUrl||'';
+ $('gf-sheet').value=GF.sheetId?'https://docs.google.com/spreadsheets/d/'+GF.sheetId:'';$('gf-form').value=GF.formUrl||'';
+ $('gf-set').open=!GF.sheetId;
+ if(gUnwatch){gUnwatch();gUnwatch=null}
+ if(!GF.sheetId){gRows=[];gStatus('Noch kein Google-Formular verbunden.');$('gf-btns').hidden=true;renderTodos();return}
+ if(!mcp){gStatus('Google-Verbindung ist in dieser Ansicht nicht verfügbar – in Claude öffnen.',true);return}
+ $('gf-btns').hidden=false;gStatus('Lese Google-Tabelle …');
+ gUnwatch=mcp.watchTool('Google Sheets','get_values',{spreadsheetId:GF.sheetId,range:'A:C'},ev=>{if(ev.type==='data')gDaten(ev.result);else gFehler(ev.error)},{cache:{staleTime:60000,gcTime:86400000},refetchInterval:120000});
+}
+async function gHolen(){if(!mcp||!GF.sheetId)return;try{gDaten(await mcp.callTool('Google Sheets','get_values',{spreadsheetId:GF.sheetId,range:'A:C'},{cache:{staleTime:60000,gcTime:86400000,refresh:true}}))}catch(e){gFehler(e)}}
+$('gf-refresh').onclick=gHolen;$('gf-allow').onclick=gHolen;
+$('gf-copy').onclick=async()=>{try{await navigator.clipboard.writeText(GF.formUrl);toast('Link kopiert')}catch(e){toast('Kopieren nicht erlaubt')}};
+$('gf-f').onsubmit=async ev=>{
+ ev.preventDefault();const id=sheetId($('gf-sheet').value);let fu=$('gf-form').value.trim();
+ if(!id){gStatus('Das sieht nicht nach einem Google-Sheets-Link aus. Er enthält …/spreadsheets/d/…',true);return}
+ if(fu&&!/^https:\/\//.test(fu))fu='';
+ GF={sheetId:id,formUrl:fu};
+ try{if(db)await db.doc('einstellungen/formular').set(GF);else{try{localStorage.setItem('awr.gf',JSON.stringify(GF))}catch(e){}}}catch(e){gStatus('Konnte die Einstellung nicht speichern.',true);return}
+ gStart();
+};
 try{$('todo-name').value=localStorage.getItem('awr.name')||''}catch(e){}
 $('todo-f').onsubmit=async ev=>{
  ev.preventDefault();const text=$('todo-t').value.trim();if(!text)return;
@@ -337,12 +404,13 @@ $('clr').onclick=()=>{$('txt').value='';resetForm()};
 $('save').onclick=()=>speichern(false);
 $('cancel').onclick=()=>resetForm();
 $('addt').onsubmit=async ev=>{ev.preventDefault();const t=$('t-neu').value.trim();if(!t)return;await put('aufgaben','a'+Date.now().toString(36),{titel:t,rhythmus:$('t-rh').value,reihenfolge:Date.now()});$('t-neu').value=''};
-document.addEventListener('change',async ev=>{const c=ev.target;if(c.dataset?.todo){const t=S.todos.find(x=>x.id===c.dataset.todo);if(!t||!owner)return;const{id,...o}=t;try{await put('todos',id,{...o,erledigt:c.checked,erledigtAm:c.checked?Date.now():null})}catch(e){c.checked=!c.checked}return}if(!c.dataset?.a)return;const k=c.dataset.k;const ids=new Set(S.erledigt[k]?.ids||[]);c.checked?ids.add(c.dataset.a):ids.delete(c.dataset.a);await put('erledigt',k,{ids:[...ids]})});
+document.addEventListener('change',async ev=>{const c=ev.target;if(c.dataset?.todo&&c.dataset.todo[0]==='g'){if(!owner)return;try{await put('formular',c.dataset.todo,{erledigt:c.checked,erledigtAm:c.checked?Date.now():null})}catch(e){c.checked=!c.checked}return}
+ if(c.dataset?.todo){const t=S.todos.find(x=>x.id===c.dataset.todo);if(!t||!owner)return;const{id,...o}=t;try{await put('todos',id,{...o,erledigt:c.checked,erledigtAm:c.checked?Date.now():null})}catch(e){c.checked=!c.checked}return}if(!c.dataset?.a)return;const k=c.dataset.k;const ids=new Set(S.erledigt[k]?.ids||[]);c.checked?ids.add(c.dataset.a):ids.delete(c.dataset.a);await put('erledigt',k,{ids:[...ids]})});
 let dl=null;
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('button');if(!b)return;
  if(b.dataset.del){const a=S.aufgaben.find(x=>x.id===b.dataset.del);if(a&&b.dataset.sure){await del('aufgaben',a.id)}else{b.dataset.sure=1;b.textContent='Löschen?';setTimeout(()=>{b.textContent='✕';delete b.dataset.sure},3000)}}
- if(b.dataset.tdel){if(b.dataset.sure){await del('todos',b.dataset.tdel)}else{b.dataset.sure=1;b.textContent='Löschen?';setTimeout(()=>{b.textContent='✕';delete b.dataset.sure},3000)}}
+ if(b.dataset.tdel){if(b.dataset.sure){const i=b.dataset.tdel;if(i[0]==='g'){const z=S.formular.find(x=>x.id===i)||{};await put('formular',i,{erledigt:!!z.erledigt,erledigtAm:z.erledigtAm||null,geloescht:true})}else await del('todos',i)}else{b.dataset.sure=1;b.textContent='Löschen?';setTimeout(()=>{b.textContent='✕';delete b.dataset.sure},3000)}}
  if(b.dataset.rm){if(b.dataset.sure){const alt=S.eintraege.find(x=>x.id===b.dataset.rm);await del('eintraege',b.dataset.rm);if(alt){letzter={id:alt.id,alt};toast('Eintrag gelöscht')}}else{b.dataset.sure=1;b.textContent='Wirklich?';setTimeout(()=>{b.textContent='Löschen';delete b.dataset.sure},3000)}}
  if(b.dataset.edit){const e=S.eintraege.find(x=>x.id===b.dataset.edit);if(!e)return;editId=e.id;$('f-datum').value=e.datum;$('f-von').value=e.von;$('f-bis').value=e.bis;$('f-pause').value=e.pause||0;$('f-tat').value=e.taetigkeit||'';$('cancel').hidden=false;$('save').textContent='Änderung speichern';$('hint').textContent='Eintrag wird bearbeitet.';window.scrollTo({top:0,behavior:'smooth'});$('f-tat').focus({preventScroll:true})}
  if(b.dataset.copy){try{await navigator.clipboard.writeText(bericht(b.dataset.copy));toast('Monatsbericht kopiert')}catch(e){toast('Kopieren nicht erlaubt')}}
@@ -401,6 +469,8 @@ $('mic').onclick=()=>{
 
 /* ---------- Start ---------- */
 lsLoad();resetForm();render();
+try{const g=JSON.parse(localStorage.getItem('awr.gf'));if(g)GF={sheetId:String(g.sheetId||''),formUrl:String(g.formUrl||'')}}catch(e){}
+(async()=>{try{mcp=await window.claude?.use?.('mcp')??null}catch(e){mcp=null}if(owner)gStart()})();
 $('store-note').textContent='Gespeichert in diesem Browser.';
 (async()=>{
  try{user=await window.claude?.use?.('user')??null}catch(e){user=null}
@@ -418,6 +488,7 @@ $('store-note').textContent='Gespeichert in diesem Browser.';
  sub('aufgaben',L=>{S.aufgaben=L});
  sub('erledigt',L=>{S.erledigt=Object.fromEntries(L.map(x=>[x.id,x]))});
  sub('todos',L=>{S.todos=L});
+ if(owner){sub('formular',L=>{S.formular=L});db.doc('einstellungen/formular').onSnapshot(x=>{const v=x.exists?x.data():{};const n={sheetId:String(v.sheetId||''),formUrl:/^https:\/\//.test(v.formUrl||'')?String(v.formUrl):''};if(n.sheetId!==GF.sheetId||n.formUrl!==GF.formUrl){GF=n;gStart()}else if(!x.metadata.fromCache&&!GF.sheetId)gStart()},()=>{})}
 })();
 }
 </script>
