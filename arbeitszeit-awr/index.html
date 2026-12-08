@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Arbeitszeit AWR</title>
+<title>Hausmeister AVIA</title>
 <meta name="claude:search" content="Stundenzettel zum Einsprechen: Man sagt, von wann bis wann man gearbeitet hat und was gemacht wurde, und die Seite trägt Datum, Uhrzeiten, Stunden und Tätigkeit selbst ein. Dazu wöchentliche, zweiwöchentliche und monatliche Aufgaben zum Abhaken, eine geteilte To-do-Liste, in die Kollegen Kleinarbeiten eintragen, und Monatsberichte zum Kopieren oder als CSV. Wirkt wie eine Stempelkarte in Graphit und Signalorange.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -109,8 +109,7 @@ td .acts{display:flex;gap:6px;justify-content:flex-end}
 <body>
 <section class="band top">
  <div class="wrap">
-  <h1>Arbeitszeit AWR</h1>
-  <p class="sub">Einfach einsprechen, zum Beispiel: „Heute von 15:30 bis 19:15 Uhr bei der AWR, Grundeinführung in die AWR.“ Datum, Uhrzeiten, Stunden und Tätigkeit werden selbst eingetragen.</p>
+  <h1 style="margin-bottom:22px">Hausmeister AVIA</h1>
   <div class="grid">
    <div class="rec">
     <div class="recrow">
@@ -323,7 +322,7 @@ function bericht(k){
  const[y,m]=k.split('-').map(Number);const sum=L.reduce((s,e)=>s+dauer(e),0);
  const z=L.map(e=>{const d=pd(e.datum);return`${TAGE[d.getDay()].slice(0,2)}, ${d.toLocaleDateString('de-DE')}  ${e.von}–${e.bis}${+e.pause?` (Pause ${e.pause} Min.)`:''}  ${hm(dauer(e))} Std.  ${e.taetigkeit||''}`.trim()});
  const erl=S.aufgaben.filter(a=>a.rhythmus==='monat'&&(S.erledigt[k]?.ids||[]).includes(a.id)).map(a=>'- '+a.titel);
- return`Arbeitszeit AWR – ${MON[m-1]} ${y}\n\n${z.join('\n')}\n\nGesamt: ${std(sum)} an ${L.length} ${L.length===1?'Tag':'Tagen'}${erl.length?`\n\nMonatsaufgaben erledigt:\n${erl.join('\n')}`:''}`;
+ return`Hausmeister AVIA – Arbeitszeit ${MON[m-1]} ${y}\n\n${z.join('\n')}\n\nGesamt: ${std(sum)} an ${L.length} ${L.length===1?'Tag':'Tagen'}${erl.length?`\n\nMonatsaufgaben erledigt:\n${erl.join('\n')}`:''}`;
 }
 function csv(k){
  const L=S.eintraege.filter(e=>e.datum?.startsWith(k)).sort((a,b)=>(a.datum+a.von).localeCompare(b.datum+b.von));
@@ -347,7 +346,7 @@ document.addEventListener('click',async ev=>{
  if(b.dataset.rm){if(b.dataset.sure){const alt=S.eintraege.find(x=>x.id===b.dataset.rm);await del('eintraege',b.dataset.rm);if(alt){letzter={id:alt.id,alt};toast('Eintrag gelöscht')}}else{b.dataset.sure=1;b.textContent='Wirklich?';setTimeout(()=>{b.textContent='Löschen';delete b.dataset.sure},3000)}}
  if(b.dataset.edit){const e=S.eintraege.find(x=>x.id===b.dataset.edit);if(!e)return;editId=e.id;$('f-datum').value=e.datum;$('f-von').value=e.von;$('f-bis').value=e.bis;$('f-pause').value=e.pause||0;$('f-tat').value=e.taetigkeit||'';$('cancel').hidden=false;$('save').textContent='Änderung speichern';$('hint').textContent='Eintrag wird bearbeitet.';window.scrollTo({top:0,behavior:'smooth'});$('f-tat').focus({preventScroll:true})}
  if(b.dataset.copy){try{await navigator.clipboard.writeText(bericht(b.dataset.copy));toast('Monatsbericht kopiert')}catch(e){toast('Kopieren nicht erlaubt')}}
- if(b.dataset.csv&&dl){try{await dl.save({filename:`Arbeitszeit-AWR-${b.dataset.csv}.csv`,data:csv(b.dataset.csv)})}catch(e){}}
+ if(b.dataset.csv&&dl){try{await dl.save({filename:`Hausmeister-AVIA-${b.dataset.csv}.csv`,data:csv(b.dataset.csv)})}catch(e){}}
 });
 
 /* ---------- Diktat ---------- */
